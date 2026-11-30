@@ -9,11 +9,13 @@ import { HumanMessage } from "@langchain/core/messages";
 import { mmautoAgent } from "@/agent/graph";
 import { resetPg, resetNeo4j } from "@models";
 import { addClient, send } from "@utils";
+import { sseConfig } from "@config";
 
 export const startDetectionJob = async (req: Request, res: Response) => {
   const { interval } = res.locals.body;
   const removeClient = addClient(res, agentClients);
   const jobMeta = await startScheduler(agentClients, interval);
+  
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'cache-control': 'no-cache',
@@ -22,7 +24,10 @@ export const startDetectionJob = async (req: Request, res: Response) => {
   });
   send(res, 'detection', { status: "scheduled", ...jobMeta });
    
+  const heartbeat = setInterval(() => res.write(': ping\n\n'), sseConfig.heartbeat);
+
   req.on('close', () => {
+    clearInterval(heartbeat);
     removeClient();
   });
 };
