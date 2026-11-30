@@ -2,18 +2,30 @@ import { llmConfig } from "@config";
 import type { Request, Response } from "express";
 import { asyncHandler } from "@utils";
 import { startScheduler, stopScheduler } from "@services";
+import { agentClients } from "@scheduler";
+
 import { randomUUID } from "crypto";
 import { HumanMessage } from "@langchain/core/messages";
 import { mmautoAgent } from "@/agent/graph";
 import { resetPg, resetNeo4j } from "@models";
+import { addClient, send } from "@utils";
 
-export const startDetectionJob = asyncHandler(
-  async (_: Request, res: Response) => {
-    const { interval } = res.locals.body;
-    const result = await startScheduler(interval);
-    return res.status(201).json({ status: "scheduled", ...result });
-  },
-);
+export const startDetectionJob = async (req: Request, res: Response) => {
+  const { interval } = res.locals.body;
+  const removeClient = addClient(res, agentClients);
+  const jobMeta = await startScheduler(agentClients, interval);
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    'connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  send(res, 'detection', { status: "scheduled", ...jobMeta });
+   
+  req.on('close', () => {
+    removeClient();
+  });
+};
 
 export const stopDetectionJob = asyncHandler(
   async (_: Request, res: Response) => {
@@ -56,7 +68,7 @@ export const followUp = asyncHandler(
       Follow-up received with the following metadata of the director response:
       ${JSON.stringify(responseMetadata, null, 2)}
       `);
-      
+
       await mmautoAgent.invoke(
         {
           messages: [humanMessage],

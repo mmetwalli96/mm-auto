@@ -3,19 +3,21 @@ import { HumanMessage } from "@langchain/core/messages";
 import { randomUUID } from "crypto";
 
 import type { Detection, Supplier } from "@schemas";
+import type { Clients } from "@/types/sse"
 import { mmautoAgent } from "@/agent/graph";
 import { llmConfig, agendaConfig } from "@config";
+import { broadcast } from "@utils";
 
-type JobData = {
+interface JobData {
   question: string;
   detections?: Detection[];
   suppliers?: Supplier[];
-  notifierResponse?: string;
+  summary?: string;
 };
 
 const DETECTION_QUESTION = "Detect supply shortfall to create detection record if it exists.";
 
-function createSupplyShortfallDetectionJob(agenda: Agenda) {
+function createSupplyShortfallDetectionJob(agentClients: Clients, agenda: Agenda) {
   agenda.define(agendaConfig.jobName, async (job: Job<JobData>) => {
     const { question } = job.attrs.data;
     const recursionLimit = llmConfig.recursionLimit;
@@ -24,7 +26,6 @@ function createSupplyShortfallDetectionJob(agenda: Agenda) {
       configurable: { thread_id: autoThreadId },
       recursionLimit: recursionLimit,
     };
-
     const autoAgentResponse = await mmautoAgent.invoke(
       {
         messages: [new HumanMessage(question)],
@@ -35,7 +36,9 @@ function createSupplyShortfallDetectionJob(agenda: Agenda) {
 
     job.attrs.data.detections = autoAgentResponse.detections;
     job.attrs.data.suppliers = autoAgentResponse.suppliers;
-    job.attrs.data.notifierResponse = autoAgentResponse.messages.at(-1)?.text;
+    job.attrs.data.summary = autoAgentResponse.messages.at(-1)?.text;
+  
+    broadcast("detection", job.attrs.data, agentClients)
     console.log(`Job completed successfully.`);
     await job.save();
   });

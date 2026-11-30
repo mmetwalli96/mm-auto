@@ -71,15 +71,15 @@ export const createCheckpointer = (collection: string) => {
   return checkpointer;
 };
 
-export function send(res: Response, event: string, data: unknown): void {
+export const send = (res: Response, event: string, data: unknown): void => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-export function broadcast(event: string, data: unknown, clients: Clients): void {
-    for (const res of clients) send(res, event, data);
-}
+export const broadcast = (event: string, data: unknown, clients: Clients): void => {
+  if (clients.size > 0) for (const res of clients) send(res, event, data);
+};
 
-export function addClient(res: Response, clients: Clients): () => void {
+export const addClient = (res: Response, clients: Clients): () => void => {
     clients.add(res);
     return () => clients.delete(res);
-}
+};
