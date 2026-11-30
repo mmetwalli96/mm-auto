@@ -2,10 +2,8 @@ import { agenda, DETECTION_QUESTION, requestStop, clearPendingStop } from "@sche
 import { agendaConfig } from "@config";
 
 import type { StopMode } from "@scheduler";
-import type { Clients } from "@/types/sse";
 
 async function startScheduler(
-  agentClients: Clients,
   interval: string = agendaConfig.every,
   question: string = DETECTION_QUESTION,
 ) {
@@ -13,7 +11,6 @@ async function startScheduler(
     clearPendingStop();
     const job = await agenda.every(interval, agendaConfig.jobName, {
       question: question,
-      agentClients: agentClients,
     });
 
     return {

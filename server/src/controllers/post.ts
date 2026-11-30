@@ -14,8 +14,8 @@ import { sseConfig } from "@config";
 export const startDetectionJob = async (req: Request, res: Response) => {
   const { interval } = res.locals.body;
   const removeClient = addClient(res, agentClients);
-  const jobMeta = await startScheduler(agentClients, interval);
-  
+  const jobMeta = await startScheduler(interval);
+
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'cache-control': 'no-cache',
